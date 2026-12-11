@@ -27,6 +27,8 @@
   <style>
     .hp-field{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
     .review-note{font-size:11px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+    .memorial-photo{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;margin:0 0 10px}
+    .photo-help{font-size:10px;line-height:1.5;color:var(--muted)}
   </style>
 </head>
 <body>
@@ -61,8 +63,9 @@
       <div class="field"><label for="species">¿Quién era?</label><select id="species" name="species" required><option value="Perro">🐕 Perro/a</option><option value="Gato">🐈 Gato/a</option><option value="Ave">🐦 Ave</option><option value="Conejo">🐇 Conejo/a</option><option value="Otro">🐾 Otro compañero</option></select></div>
       <div class="two"><div class="field"><label for="birthDate">Llegó a tu vida</label><input id="birthDate" name="birthDate" type="date"></div><div class="field"><label for="passingDate">Se fue de ella</label><input id="passingDate" name="passingDate" type="date"></div></div>
       <div class="field"><label for="story">Una historia para recordar</label><textarea id="story" name="story" maxlength="600" placeholder="¿Qué hacía especial a tu compañero/a?" required></textarea></div>
+      <div class="field"><label for="photo">Una foto de tu compañero/a (opcional)</label><input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"><span class="photo-help">Una foto por recuerdo · JPG, PNG o WebP · máximo 5 MB. Se verá solo si aprobamos el recuerdo.</span></div>
       <div class="hp-field" aria-hidden="true"><label for="website">Deja este campo vacío</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
-      <label class="consent"><input id="publicConsent" type="checkbox" required><span>Entiendo que este recuerdo será visible públicamente en el jardín.</span></label>
+      <label class="consent"><input id="publicConsent" type="checkbox" required><span>Entiendo que la historia y la foto podrán verse públicamente si se aprueba este recuerdo.</span></label>
       <p class="review-note">Después de enviar, te confirmaremos que llegó. Revisaremos la historia antes de publicarla.</p>
       <button class="btn submit" id="saveMemorial" type="submit">Plantar este recuerdo 🌱</button>
     </form>
@@ -73,6 +76,7 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_XXSwAUYJVnjhB1t2Jan4PQ_T4cZrytv';
     const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_ANON_KEY.includes('YOUR_');
     const client = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const PHOTO_BUCKET = 'memorial-photos';
     const RATE_LIMIT_KEY = 'jardin-huellas-envios';
     const TEN_MINUTES = 10 * 60 * 1000;
     const ONE_DAY = 24 * 60 * 60 * 1000;
@@ -85,14 +89,16 @@
     let memorials = [...examples], activeFilter = 'Todos';
     const grid = document.getElementById('memorialGrid'), count = document.getElementById('count'), statusBox = document.getElementById('status');
     function dateYear(value){return value ? new Date(value+'T00:00:00').getFullYear() : '';}
+    function escapeHTML(value){return String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
     function render(){
       const shown = memorials.filter(m => activeFilter === 'Todos' || (activeFilter === 'Otro' ? !['Perro','Gato'].includes(m.species) : m.species === activeFilter));
       count.textContent = String(memorials.length);
       grid.innerHTML = shown.map(m => {
         const years = [dateYear(m.birth_date),dateYear(m.passing_date)].filter(Boolean).join(' — ');
-        const story = String(m.story || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const name = String(m.pet_name || 'Huellita').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        return `<article class="memorial"><div class="stone"><span class="animal">${icons[m.species] || '🐾'}</span><span class="engrave">SIEMPRE</span></div><div class="memorial-info"><div class="meta">${m.species || 'Compañero/a'}</div><h3>${name}</h3>${years ? `<div class="dates">${years}</div>` : ''}<p class="story">${story}</p></div></article>`;
+        const story = escapeHTML(m.story || '');
+        const name = escapeHTML(m.pet_name || 'Huellita');
+        const photo = m.photo_url ? `<img class="memorial-photo" src="${escapeHTML(m.photo_url)}" alt="Foto de ${name}" loading="lazy">` : '';
+        return `<article class="memorial"><div class="stone"><span class="animal">${icons[m.species] || '🐾'}</span><span class="engrave">SIEMPRE</span></div><div class="memorial-info">${photo}<div class="meta">${escapeHTML(m.species || 'Compañero/a')}</div><h3>${name}</h3>${years ? `<div class="dates">${years}</div>` : ''}<p class="story">${story}</p></div></article>`;
       }).join('');
       if(!shown.length) grid.innerHTML = '<p class="garden-note">Todavía no hay recuerdos de esta categoría.</p>';
     }
@@ -111,12 +117,19 @@
     function recordSubmission(){
       try{localStorage.setItem(RATE_LIMIT_KEY,JSON.stringify([...recentSubmissionTimes(),Date.now()]));}catch{}
     }
+    async function addPhotoUrls(rows){
+      return Promise.all(rows.map(async row=>{
+        if(!row.photo_path)return row;
+        const {data,error}=await client.storage.from(PHOTO_BUCKET).createSignedUrl(row.photo_path,3600);
+        return {...row,photo_url:error?null:data?.signedUrl||null};
+      }));
+    }
     async function loadMemorials(){
       if(!client){showStatus('La conexión con Supabase se activa al configurar el proyecto. Estos recuerdos son ejemplos de vista previa.');render();return;}
-      const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at,status').eq('status','approved').order('created_at',{ascending:false}).limit(100);
+      const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at,status,photo_path').eq('status','approved').order('created_at',{ascending:false}).limit(100);
       if(error){showStatus('No pudimos cargar el jardín. Revisa la configuración de Supabase y vuelve a intentarlo.',true);return;}
-      memorials=data || []; statusBox.className='status'; render();
-      const addApproved=record=>{if(record.status==='approved'&&!memorials.some(m=>m.id===record.id)){memorials.unshift(record);render();}};
+      memorials=await addPhotoUrls(data || []); statusBox.className='status'; render();
+      const addApproved=async record=>{if(record.status!=='approved'||memorials.some(m=>m.id===record.id))return;const [ready]=await addPhotoUrls([record]);if(!memorials.some(m=>m.id===record.id)){memorials.unshift(ready);render();}};
       client.channel('memorials-live')
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'memorials'},payload=>addApproved(payload.new))
         .on('postgres_changes',{event:'UPDATE',schema:'public',table:'memorials'},payload=>addApproved(payload.new))
@@ -134,12 +147,28 @@
       const fd=new FormData(form);
       if(fd.get('website')){showStatus('Gracias. Tu recuerdo quedó recibido para revisión.');closeForm();return;}
       const waitMessage=localRateLimitMessage();if(waitMessage){showStatus(waitMessage,true);return;}
+      const photoFile=fd.get('photo');
+      const photoTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+      const hasPhoto=photoFile instanceof File&&photoFile.size>0;
+      if(hasPhoto&&!photoTypes[photoFile.type]){showStatus('Elige una foto JPG, PNG o WebP.',true);return;}
+      if(hasPhoto&&photoFile.size>5*1024*1024){showStatus('La foto debe pesar 5 MB o menos.',true);return;}
+      const birthDate=fd.get('birthDate'), passingDate=fd.get('passingDate');
+      if(birthDate&&passingDate&&birthDate>passingDate){showStatus('Revisa las fechas: la llegada no puede ser posterior a la partida.',true);return;}
       const save=document.getElementById('saveMemorial');save.disabled=true;save.textContent='Guardando con cariño…';
       try{
-        const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim(),status:'pending'};
+        const id=crypto.randomUUID();
+        const photoPath=hasPhoto?`${id}.${photoTypes[photoFile.type]}`:null;
+        const row={id,pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:birthDate||null,passing_date:passingDate||null,story:fd.get('story').trim(),photo_path:photoPath,status:'pending'};
         const {error}=await client.from('memorials').insert(row);
         if(error)throw error;
-        recordSubmission();showStatus('¡Tu recuerdo llegó! Lo revisaremos antes de publicarlo en el jardín. Gracias por confiarlo a este espacio.');closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
+        recordSubmission();
+        let message='¡Tu recuerdo llegó! Lo revisaremos antes de publicarlo en el jardín. Gracias por confiarlo a este espacio.';
+        let photoError=false;
+        if(hasPhoto){
+          const {error:uploadError}=await client.storage.from(PHOTO_BUCKET).upload(photoPath,photoFile,{contentType:photoFile.type,upsert:false});
+          if(uploadError){message='¡Tu recuerdo llegó! Lo revisaremos antes de publicarlo, pero no pudimos guardar la foto. Puedes intentarlo de nuevo con otra imagen.';photoError=true;}
+        }
+        showStatus(message,photoError);closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
       }catch(error){
         const message=error?.code==='23514'?error.message:'No se pudo enviar el recuerdo. Comprueba la conexión e inténtalo de nuevo.';
         showStatus(message,true);
