@@ -11,6 +11,7 @@ create table if not exists public.memorials (
   story text not null check (char_length(story) between 1 and 600),
   created_at timestamptz not null default now(),
   status text not null default 'pending' constraint memorial_status_allowed check (status in ('pending', 'approved', 'rejected')),
+  photo_path text,
   constraint memorial_dates_are_ordered check (birth_date is null or passing_date is null or birth_date <= passing_date)
 );
 
@@ -30,10 +31,17 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'memorial_dates_are_ordered' and conrelid = 'public.memorials'::regclass) then
     alter table public.memorials add constraint memorial_dates_are_ordered check (birth_date is null or passing_date is null or birth_date <= passing_date);
   end if;
+  if not exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'photo_path' and not attisdropped) then
+    alter table public.memorials add column photo_path text;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'memorial_photo_path_matches_id' and conrelid = 'public.memorials'::regclass) then
+    alter table public.memorials add constraint memorial_photo_path_matches_id check (photo_path is null or photo_path in (id::text || '.jpg', id::text || '.png', id::text || '.webp'));
+  end if;
 end $$;
 
 alter table public.memorials alter column status set default 'pending';
 create index if not exists memorials_public_order on public.memorials (created_at desc) where status = 'approved';
+create unique index if not exists memorials_photo_path_unique on public.memorials (photo_path) where photo_path is not null;
 
 -- Un envío jamás puede publicarse directo. Los enlaces y correos no se permiten.
 drop trigger if exists memorial_submission_limits on public.memorials;
@@ -56,6 +64,47 @@ create trigger memorial_submission_safety
 before insert on public.memorials
 for each row execute function public.enforce_memorial_submission_safety();
 
+-- Storage usa este chequeo para permitir subir solo la foto de un recuerdo
+-- pendiente reciente y crear enlaces temporales solo para fotos aprobadas.
+create schema if not exists private;
+create or replace function private.memorial_photo_is_pending(object_name text)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.memorials
+    where photo_path = object_name and status = 'pending'
+      and created_at > pg_catalog.now() - interval '1 hour'
+  );
+$$;
+create or replace function private.memorial_photo_is_approved(object_name text)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.memorials
+    where photo_path = object_name and status = 'approved'
+  );
+$$;
+revoke all on function private.memorial_photo_is_pending(text) from public;
+revoke all on function private.memorial_photo_is_approved(text) from public;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.memorial_photo_is_pending(text) to anon, authenticated;
+grant execute on function private.memorial_photo_is_approved(text) to anon, authenticated;
+
+drop policy if exists "Upload photo for a pending memorial" on storage.objects;
+drop policy if exists "Read photos for approved memorials" on storage.objects;
+create policy "Upload photo for a pending memorial"
+  on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'memorial-photos' and private.memorial_photo_is_pending(name));
+create policy "Read photos for approved memorials"
+  on storage.objects for select to anon, authenticated
+  using (bucket_id = 'memorial-photos' and private.memorial_photo_is_approved(name));
+
 alter table public.memorials enable row level security;
 drop policy if exists "Anyone can read public memorials" on public.memorials;
 drop policy if exists "Anyone can plant a memorial" on public.memorials;
@@ -75,9 +124,9 @@ begin
     execute 'revoke insert (author_id) on public.memorials from anon, authenticated';
   end if;
 end $$;
-grant select (id, pet_name, species, birth_date, passing_date, story, created_at, status)
+grant select (id, pet_name, species, birth_date, passing_date, story, created_at, status, photo_path)
   on public.memorials to anon, authenticated;
-grant insert (pet_name, species, birth_date, passing_date, story, status)
+grant insert (id, pet_name, species, birth_date, passing_date, story, status, photo_path)
   on public.memorials to anon, authenticated;
 
 do $$
