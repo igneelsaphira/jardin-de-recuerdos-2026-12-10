@@ -24,6 +24,10 @@
     @media(max-width:760px){.hero{grid-template-columns:1fr;padding:54px 0 35px;gap:27px}.garden-art{height:240px;max-width:460px;width:100%;margin:auto}.grid{grid-template-columns:repeat(2,1fr)}.section-head{align-items:start;gap:15px;flex-direction:column}.nav a{display:none}.hero-copy{font-size:14px}.stats{margin-top:19px}}
     @media(max-width:520px){.wrap{padding:0 18px}header{height:68px}.brand{font-size:11px}.brand-mark{width:31px;height:31px}.nav>.btn{padding:10px 14px;font-size:11px}.grid{grid-template-columns:1fr}.memorial{grid-template-columns:84px 1fr}.stone{height:108px}.hero{padding-top:42px}h1{font-size:46px}.filters{flex-wrap:wrap}.garden{padding-top:29px}.two{gap:8px}.foot{flex-direction:column}}
   </style>
+  <style>
+    .hp-field{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
+    .review-note{font-size:11px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+  </style>
 </head>
 <body>
   <header class="wrap">
@@ -57,7 +61,9 @@
       <div class="field"><label for="species">¿Quién era?</label><select id="species" name="species" required><option value="Perro">🐕 Perro/a</option><option value="Gato">🐈 Gato/a</option><option value="Ave">🐦 Ave</option><option value="Conejo">🐇 Conejo/a</option><option value="Otro">🐾 Otro compañero</option></select></div>
       <div class="two"><div class="field"><label for="birthDate">Llegó a tu vida</label><input id="birthDate" name="birthDate" type="date"></div><div class="field"><label for="passingDate">Se fue de ella</label><input id="passingDate" name="passingDate" type="date"></div></div>
       <div class="field"><label for="story">Una historia para recordar</label><textarea id="story" name="story" maxlength="600" placeholder="¿Qué hacía especial a tu compañero/a?" required></textarea></div>
+      <div class="hp-field" aria-hidden="true"><label for="website">Deja este campo vacío</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
       <label class="consent"><input id="publicConsent" type="checkbox" required><span>Entiendo que este recuerdo será visible públicamente en el jardín.</span></label>
+      <p class="review-note">Cada envío se revisa antes de aparecer en el jardín.</p>
       <button class="btn submit" id="saveMemorial" type="submit">Plantar este recuerdo 🌱</button>
     </form>
   </div>
@@ -67,6 +73,9 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_XXSwAUYJVnjhB1t2Jan4PQ_T4cZrytv';
     const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_ANON_KEY.includes('YOUR_');
     const client = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const RATE_LIMIT_KEY = 'jardin-huellas-envios';
+    const TEN_MINUTES = 10 * 60 * 1000;
+    const ONE_DAY = 24 * 60 * 60 * 1000;
     const examples = [
       {pet_name:'Milo',species:'Gato',birth_date:'2012-05-14',passing_date:'2024-08-02',story:'Se dormía al sol en la ventana y siempre encontraba la forma de hacerme reír.'},
       {pet_name:'Nube',species:'Perro',birth_date:'2015-03-21',passing_date:'2025-01-09',story:'Mi compañera de caminatas. Cada paseo era una pequeña aventura a su lado.'},
@@ -88,12 +97,38 @@
       if(!shown.length) grid.innerHTML = '<p class="garden-note">Todavía no hay recuerdos de esta categoría.</p>';
     }
     function showStatus(message, error=false){statusBox.textContent=message;statusBox.className='status show'+(error?' error':'');}
+    function recentSubmissionTimes(){
+      try{return JSON.parse(localStorage.getItem(RATE_LIMIT_KEY)||'[]').filter(time=>Number.isFinite(time)&&Date.now()-time<ONE_DAY);}
+      catch{return [];}
+    }
+    function localRateLimitMessage(){
+      const times=recentSubmissionTimes(), now=Date.now();
+      if(times.length>=5)return 'Alcanzaste el límite de 5 recuerdos en 24 horas desde este navegador.';
+      const wait=TEN_MINUTES-(now-(times.at(-1)||0));
+      if(wait>0)return `Espera ${Math.ceil(wait/60000)} min antes de enviar otro recuerdo.`;
+      return '';
+    }
+    function recordSubmission(){
+      try{localStorage.setItem(RATE_LIMIT_KEY,JSON.stringify([...recentSubmissionTimes(),Date.now()]));}catch{}
+    }
+    async function getAnonymousAuthorId(){
+      const {data:{session},error:sessionError}=await client.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(session?.user?.id)return session.user.id;
+      const {data,error}=await client.auth.signInAnonymously();
+      if(error)throw error;
+      return data.user.id;
+    }
     async function loadMemorials(){
       if(!client){showStatus('La conexión con Supabase se activa al configurar el proyecto. Estos recuerdos son ejemplos de vista previa.');render();return;}
-      const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at').order('created_at',{ascending:false}).limit(100);
+      const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at,status').eq('status','approved').order('created_at',{ascending:false}).limit(100);
       if(error){showStatus('No pudimos cargar el jardín. Revisa la configuración de Supabase y vuelve a intentarlo.',true);return;}
       memorials=data || []; statusBox.className='status'; render();
-      client.channel('memorials-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'memorials'},payload=>{if(!memorials.some(m=>m.id===payload.new.id)){memorials.unshift(payload.new);render();}}).subscribe();
+      const addApproved=record=>{if(record.status==='approved'&&!memorials.some(m=>m.id===record.id)){memorials.unshift(record);render();}};
+      client.channel('memorials-live')
+        .on('postgres_changes',{event:'INSERT',schema:'public',table:'memorials'},payload=>addApproved(payload.new))
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'memorials'},payload=>addApproved(payload.new))
+        .subscribe();
     }
     const backdrop=document.getElementById('backdrop'), form=document.getElementById('memorialForm');
     function openForm(){backdrop.classList.add('open');document.getElementById('petName').focus();}
@@ -104,14 +139,24 @@
     document.querySelectorAll('.filter').forEach(button=>button.addEventListener('click',()=>{document.querySelector('.filter.active')?.classList.remove('active');button.classList.add('active');activeFilter=button.dataset.filter;render();}));
     form.addEventListener('submit',async e=>{
       e.preventDefault();if(!client){showStatus('Falta conectar Supabase. Abre README.md para ver los dos pasos de configuración.',true);return;}
+      const fd=new FormData(form);
+      if(fd.get('website')){showStatus('Gracias. Tu recuerdo quedó recibido para revisión.');closeForm();return;}
+      const waitMessage=localRateLimitMessage();if(waitMessage){showStatus(waitMessage,true);return;}
       const save=document.getElementById('saveMemorial');save.disabled=true;save.textContent='Guardando con cariño…';
-      const fd=new FormData(form);const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim()};
-      const {data,error}=await client.from('memorials').insert(row).select().single();
+      try{
+        const authorId=await getAnonymousAuthorId();
+        const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim(),status:'pending',author_id:authorId};
+        const {error}=await client.from('memorials').insert(row);
+        if(error)throw error;
+        recordSubmission();showStatus('Gracias. Tu recuerdo quedó pendiente de revisión y aparecerá cuando sea aprobado.');closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
+      }catch(error){
+        const message=error?.code==='P0001'?error.message:'No se pudo enviar el recuerdo. Comprueba la conexión e inténtalo de nuevo.';
+        showStatus(message,true);
+      }
       save.disabled=false;save.textContent='Plantar este recuerdo 🌱';
-      if(error){showStatus('No se pudo guardar el recuerdo. Inténtalo otra vez.',true);return;}
-      if(!memorials.some(m=>m.id===data.id)){memorials.unshift(data);render();}statusBox.className='status';closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
     });
     loadMemorials();
   </script>
 </body>
 </html>
+
