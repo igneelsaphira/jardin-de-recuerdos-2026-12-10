@@ -63,7 +63,7 @@
       <div class="field"><label for="story">Una historia para recordar</label><textarea id="story" name="story" maxlength="600" placeholder="¿Qué hacía especial a tu compañero/a?" required></textarea></div>
       <div class="hp-field" aria-hidden="true"><label for="website">Deja este campo vacío</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
       <label class="consent"><input id="publicConsent" type="checkbox" required><span>Entiendo que este recuerdo será visible públicamente en el jardín.</span></label>
-      <p class="review-note">Cada envío se revisa antes de aparecer en el jardín.</p>
+      <p class="review-note">Después de enviar, te confirmaremos que llegó. Revisaremos la historia antes de publicarla.</p>
       <button class="btn submit" id="saveMemorial" type="submit">Plantar este recuerdo 🌱</button>
     </form>
   </div>
@@ -111,14 +111,6 @@
     function recordSubmission(){
       try{localStorage.setItem(RATE_LIMIT_KEY,JSON.stringify([...recentSubmissionTimes(),Date.now()]));}catch{}
     }
-    async function getAnonymousAuthorId(){
-      const {data:{session},error:sessionError}=await client.auth.getSession();
-      if(sessionError)throw sessionError;
-      if(session?.user?.id)return session.user.id;
-      const {data,error}=await client.auth.signInAnonymously();
-      if(error)throw error;
-      return data.user.id;
-    }
     async function loadMemorials(){
       if(!client){showStatus('La conexión con Supabase se activa al configurar el proyecto. Estos recuerdos son ejemplos de vista previa.');render();return;}
       const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at,status').eq('status','approved').order('created_at',{ascending:false}).limit(100);
@@ -144,13 +136,12 @@
       const waitMessage=localRateLimitMessage();if(waitMessage){showStatus(waitMessage,true);return;}
       const save=document.getElementById('saveMemorial');save.disabled=true;save.textContent='Guardando con cariño…';
       try{
-        const authorId=await getAnonymousAuthorId();
-        const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim(),status:'pending',author_id:authorId};
+        const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim(),status:'pending'};
         const {error}=await client.from('memorials').insert(row);
         if(error)throw error;
-        recordSubmission();showStatus('Gracias. Tu recuerdo quedó pendiente de revisión y aparecerá cuando sea aprobado.');closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
+        recordSubmission();showStatus('¡Tu recuerdo llegó! Lo revisaremos antes de publicarlo en el jardín. Gracias por confiarlo a este espacio.');closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
       }catch(error){
-        const message=error?.code==='P0001'?error.message:'No se pudo enviar el recuerdo. Comprueba la conexión e inténtalo de nuevo.';
+        const message=error?.code==='23514'?error.message:'No se pudo enviar el recuerdo. Comprueba la conexión e inténtalo de nuevo.';
         showStatus(message,true);
       }
       save.disabled=false;save.textContent='Plantar este recuerdo 🌱';
