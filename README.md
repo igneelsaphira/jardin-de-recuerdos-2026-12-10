@@ -4,10 +4,9 @@ Un jardín virtual para recordar mascotas queridas con una lápida, su historia 
 
 ## Activar el jardín
 
-1. En Supabase, abre **SQL Editor** y ejecuta `schema.sql`. Es idempotente: en la tabla ya existente conserva los recuerdos previos como aprobados y pone los envíos nuevos en revisión.
-2. En **Authentication → Sign In / Providers**, habilita **Allow anonymous sign-ins**. La app crea una sesión anónima al enviar; no pide nombre, correo ni contraseña.
-3. En `index.html`, configura `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la Project URL y la publishable/anon key de **Project Settings → API**. Nunca pegues una `service_role` o secret key en este archivo.
-4. Publica con Vercel o GitHub Pages.
+1. En Supabase, abre **SQL Editor** y ejecuta `schema.sql`. En una tabla existente conserva los recuerdos previos como aprobados y deja los nuevos en revisión.
+2. En `index.html`, configura `SUPABASE_URL` y `SUPABASE_ANON_KEY` con la Project URL y la publishable/anon key de **Project Settings → API**. Nunca pegues una `service_role` o secret key en este archivo.
+3. Publica con Vercel o GitHub Pages.
 
 ## Revisar recuerdos
 
@@ -23,15 +22,14 @@ update public.memorials set status = 'rejected' where id = 'UUID_DEL_RECUERDO';
 
 La web pública no tiene permisos para aprobar, editar o borrar recuerdos. Solo muestra los aprobados.
 
-## Controles antiabuso incluidos
+## Controles antiabuso
 
-- La base de datos solo acepta envíos autenticados de sesiones anónimas y fuerza el estado `pending`.
-- Cada sesión puede enviar 1 recuerdo cada 10 minutos y hasta 5 en 24 horas; el límite se aplica en PostgreSQL.
-- Campo trampa en el formulario y un límite adicional por navegador.
-- Límites de longitud, especie permitida, fechas en orden y bloqueo de enlaces/correos en nombre e historia.
+- Los envíos entran como `pending`; PostgreSQL fuerza ese estado y bloquea enlaces/correos.
+- Límites de longitud, especie permitida y fechas en orden.
+- Campo trampa para bots y espera de 10 minutos, con tope de 5 envíos al día por navegador.
 - RLS oculta recuerdos pendientes y bloquea cambios desde la web pública.
 
-Para reducir la creación automatizada de cuentas anónimas, configura CAPTCHA/Cloudflare Turnstile en **Authentication → Bot and Abuse Protection**. Supabase también aplica su límite por IP a los inicios anónimos. Supabase no limpia esas cuentas automáticamente; si el jardín crece, conviene programar una limpieza de usuarios anónimos antiguos que ya no tengan recuerdos asociados.
+El límite por navegador es una barrera básica: se puede saltar limpiando los datos del navegador o usando otro dispositivo. La moderación sí impide que un envío aparezca en público hasta que lo apruebes. Si llega mucho spam, se puede sumar CAPTCHA/Turnstile.
 
-La app usa Supabase Database y Realtime. Los visitantes deben aceptar explícitamente que la historia se publicará si se aprueba.
+La app usa Supabase Database y Realtime. Antes de enviar, cada persona acepta que su historia podrá verse públicamente si se aprueba.
 
