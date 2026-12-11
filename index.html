@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5ed">
+  <meta name="description" content="Un jardín tranquilo para recordar la historia de una mascota querida.">
+  <title>Jardín de huellas — Recuerdos que florecen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--ink:#27392f;--muted:#68786d;--paper:#f6f5ed;--card:#fffdf7;--green:#47715b;--sage:#e7eddf;--line:#dfe5da;--rose:#be7462}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 18% 0%,#eef1e5 0,transparent 36%),var(--paper);color:var(--ink);font-family:"DM Sans",sans-serif;min-height:100vh}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}.wrap{max-width:1120px;margin:auto;padding:0 28px}
+    header{height:78px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e8e9df}.brand{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:700;letter-spacing:.13em}.brand-mark{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#e2eadb;color:var(--green);font-size:20px}.nav{display:flex;align-items:center;gap:25px}.nav a{font-size:13px;color:var(--muted);text-decoration:none}.btn{border:0;border-radius:999px;padding:12px 20px;background:var(--green);color:white;font-weight:600;box-shadow:0 5px 14px #355b411a;transition:.18s}.btn:hover{background:#365d48;transform:translateY(-1px)}.btn-light{background:white;color:var(--green);border:1px solid var(--line);box-shadow:none}
+    .hero{position:relative;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:36px;padding:70px 0 57px;overflow:hidden}.eyebrow{color:var(--green);font-size:11px;letter-spacing:.19em;font-weight:700;text-transform:uppercase;display:flex;align-items:center;gap:9px}.eyebrow:before{content:"";width:23px;height:1px;background:var(--green)}h1,h2,h3,p{margin-top:0}h1{font:600 clamp(42px,6vw,68px)/1.05 "Playfair Display",serif;letter-spacing:-.045em;margin:20px 0 17px;max-width:620px}.hero-copy{font-size:16px;line-height:1.75;color:var(--muted);max-width:490px}.hero-actions{display:flex;align-items:center;gap:18px;margin-top:25px}.quiet{font-size:12px;color:var(--muted)}
+    .garden-art{height:300px;position:relative;border-radius:48% 52% 44% 56%/45% 45% 55% 55%;background:linear-gradient(145deg,#e6eddc,#dce8d7 56%,#e8ecdc);display:flex;align-items:center;justify-content:center;overflow:hidden}.garden-art:before,.garden-art:after{content:"";position:absolute;border:1px solid #fff9;border-radius:50%;width:74%;height:74%;transform:rotate(-24deg)}.garden-art:after{width:55%;height:90%;transform:rotate(28deg)}.sun{position:absolute;width:85px;height:85px;border-radius:50%;background:#f5e7b6;top:32px;right:58px;box-shadow:0 0 50px #f7e5b28a}.hill{position:absolute;bottom:-120px;width:120%;height:220px;background:#b8cdb0;border-radius:50%}.hill.two{bottom:-153px;background:#a8c3a4;left:-35%;opacity:.75}.art-stone{z-index:2;position:relative;margin-top:38px;width:112px;height:144px;border-radius:56px 56px 13px 13px;background:linear-gradient(100deg,#c9cab5,#f1eedb 46%,#c5c8b4);box-shadow:13px 15px 26px #536f5030;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transform:rotate(-4deg);color:#658068}.art-stone:after{content:"";position:absolute;inset:11px;border:1px solid #9daa8a;border-radius:48px 48px 8px 8px}.art-stone span{z-index:1}.art-stone .paw{font-size:30px}.art-stone small{font:600 11px "Playfair Display",serif;color:#536a56}.flower{position:absolute;z-index:3;font-size:27px}.flower.f1{bottom:37px;left:76px}.flower.f2{bottom:72px;right:66px;font-size:20px}.flower.f3{top:72px;left:71px;font-size:18px}
+    .stats{display:flex;gap:10px;margin-top:26px}.stat{padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:#ffffff80;color:var(--muted);font-size:11px}.stat b{color:var(--ink);font-size:14px;display:block;margin-bottom:2px}
+    .garden{padding:42px 0 85px}.section-head{display:flex;align-items:end;justify-content:space-between;margin-bottom:22px}.section-head h2{font:600 30px "Playfair Display",serif;letter-spacing:-.03em;margin:0 0 6px}.section-head p{margin:0;color:var(--muted);font-size:13px}.filters{display:flex;gap:8px}.filter{border:1px solid var(--line);border-radius:99px;background:transparent;padding:8px 13px;color:var(--muted);font-size:11px}.filter.active{background:var(--sage);border-color:#cbd7c7;color:var(--green);font-weight:600}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.memorial{background:var(--card);border:1px solid #e7e8dd;border-radius:17px;padding:16px;display:grid;grid-template-columns:92px 1fr;gap:15px;align-items:center;box-shadow:0 8px 24px #39493608;transition:.2s}.memorial:hover{transform:translateY(-3px);box-shadow:0 13px 27px #39493612}.stone{height:118px;position:relative;border-radius:48px 48px 10px 10px;background:linear-gradient(100deg,#cfcebd,#f0eddd 50%,#c6c8b7);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#607662;box-shadow:inset -6px 0 10px #8b98751b,4px 7px 12px #47583d14}.stone:after{content:"";position:absolute;inset:8px;border:1px solid #a9b39c;border-radius:42px 42px 6px 6px}.stone .animal{font-size:25px;z-index:1}.stone .engrave{z-index:1;margin-top:6px;font-size:9px;letter-spacing:.08em;color:#6f806b}.memorial-info h3{font:600 19px "Playfair Display",serif;margin:0 0 3px}.meta{color:var(--green);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.09em}.dates{font-size:11px;color:#829084;margin:5px 0 9px}.story{font-size:12px;line-height:1.55;color:#66736a;margin:0}.garden-note{text-align:center;font-size:12px;color:#8a9588;margin-top:24px}.status{font-size:11px;color:var(--muted);padding:9px 12px;background:#ffffffa0;border:1px solid var(--line);border-radius:10px;margin:0 0 18px;display:none}.status.show{display:block}.status.error{color:#9c4436;background:#fff6f2;border-color:#efd3ca}
+    footer{border-top:1px solid #e5e7dd;padding:23px 0;color:#859084;font-size:11px}.foot{display:flex;justify-content:space-between;gap:15px}.modal-backdrop{position:fixed;inset:0;background:#1d2d2680;display:none;align-items:center;justify-content:center;padding:18px;z-index:10;backdrop-filter:blur(5px)}.modal-backdrop.open{display:flex}.modal{width:min(100%,490px);background:#fffdf8;border-radius:22px;padding:27px;box-shadow:0 25px 80px #1d2d2640;max-height:92vh;overflow:auto}.modal-top{display:flex;justify-content:space-between;align-items:start}.modal h2{font:600 29px "Playfair Display",serif;margin:0 0 5px}.modal-intro{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:21px}.close{border:0;background:#edf1e8;width:33px;height:33px;border-radius:50%;color:var(--green);font-size:19px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:11px;font-weight:600;color:#526258}.field input,.field select,.field textarea{width:100%;border:1px solid #dfe5da;border-radius:10px;background:#fff;padding:11px 12px;color:var(--ink);outline:none}.field input:focus,.field select:focus,.field textarea:focus{border-color:#7e9c83;box-shadow:0 0 0 3px #dce8d9}.field textarea{min-height:90px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.consent{font-size:11px;color:var(--muted);display:flex;gap:8px;line-height:1.5;margin:14px 0}.consent input{accent-color:var(--green)}.submit{width:100%;margin-top:4px}.submit:disabled{opacity:.5;cursor:wait}
+    @media(max-width:760px){.hero{grid-template-columns:1fr;padding:54px 0 35px;gap:27px}.garden-art{height:240px;max-width:460px;width:100%;margin:auto}.grid{grid-template-columns:repeat(2,1fr)}.section-head{align-items:start;gap:15px;flex-direction:column}.nav a{display:none}.hero-copy{font-size:14px}.stats{margin-top:19px}}
+    @media(max-width:520px){.wrap{padding:0 18px}header{height:68px}.brand{font-size:11px}.brand-mark{width:31px;height:31px}.nav>.btn{padding:10px 14px;font-size:11px}.grid{grid-template-columns:1fr}.memorial{grid-template-columns:84px 1fr}.stone{height:108px}.hero{padding-top:42px}h1{font-size:46px}.filters{flex-wrap:wrap}.garden{padding-top:29px}.two{gap:8px}.foot{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <div class="brand"><span class="brand-mark">✿</span> JARDÍN DE HUELLAS</div>
+    <nav class="nav"><a href="#jardin">El jardín</a><button class="btn" id="openForm">+ Crear recuerdo</button></nav>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Un lugar para recordar</div>
+        <h1>El amor que nos dieron nunca se va.</h1>
+        <p class="hero-copy">Un pequeño jardín para honrar a quienes dejaron huellitas en nuestro corazón. Cada historia encuentra aquí un rincón tranquilo donde florecer.</p>
+        <div class="hero-actions"><button class="btn" id="heroCreate">Dejar un recuerdo <span aria-hidden="true">→</span></button><span class="quiet">Un gesto de amor, para siempre.</span></div>
+        <div class="stats"><div class="stat"><b id="count">—</b>recuerdos en el jardín</div><div class="stat"><b>∞</b>amor compartido</div></div>
+      </div>
+      <div class="garden-art" aria-hidden="true"><div class="sun"></div><div class="hill"></div><div class="hill two"></div><div class="art-stone"><span class="paw">🐾</span><small>SIEMPRE</small></div><span class="flower f1">🌼</span><span class="flower f2">✿</span><span class="flower f3">✿</span></div>
+    </section>
+    <section class="garden" id="jardin">
+      <div class="section-head"><div><div class="eyebrow">Historias que siguen con nosotros</div><h2>Un rincón para siempre</h2><p>Cada lápida guarda una vida llena de amor.</p></div><div class="filters"><button class="filter active" data-filter="Todos">Todos</button><button class="filter" data-filter="Perro">🐕 Perros</button><button class="filter" data-filter="Gato">🐈 Gatos</button><button class="filter" data-filter="Otro">Otros</button></div></div>
+      <div class="status" id="status" role="status"></div>
+      <div class="grid" id="memorialGrid"></div>
+      <p class="garden-note" id="gardenNote">Un jardín que crece con cada recuerdo compartido.</p>
+    </section>
+  </main>
+  <footer><div class="wrap foot"><span>Hecho con cariño, para las huellitas que nunca se olvidan. 🐾</span><span>Jardín de Huellas · Santiago, Chile</span></div></footer>
+
+  <div class="modal-backdrop" id="backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <form class="modal" id="memorialForm">
+      <div class="modal-top"><div><h2 id="modalTitle">Una huellita eterna</h2><p class="modal-intro">Cuéntanos de quien llenó tu vida de amor.</p></div><button class="close" id="closeForm" type="button" aria-label="Cerrar">×</button></div>
+      <div class="field"><label for="petName">Nombre de tu compañero/a</label><input id="petName" name="petName" maxlength="60" placeholder="Por ejemplo, Luna" required></div>
+      <div class="field"><label for="species">¿Quién era?</label><select id="species" name="species" required><option value="Perro">🐕 Perro/a</option><option value="Gato">🐈 Gato/a</option><option value="Ave">🐦 Ave</option><option value="Conejo">🐇 Conejo/a</option><option value="Otro">🐾 Otro compañero</option></select></div>
+      <div class="two"><div class="field"><label for="birthDate">Llegó a tu vida</label><input id="birthDate" name="birthDate" type="date"></div><div class="field"><label for="passingDate">Se fue de ella</label><input id="passingDate" name="passingDate" type="date"></div></div>
+      <div class="field"><label for="story">Una historia para recordar</label><textarea id="story" name="story" maxlength="600" placeholder="¿Qué hacía especial a tu compañero/a?" required></textarea></div>
+      <label class="consent"><input id="publicConsent" type="checkbox" required><span>Entiendo que este recuerdo será visible públicamente en el jardín.</span></label>
+      <button class="btn submit" id="saveMemorial" type="submit">Plantar este recuerdo 🌱</button>
+    </form>
+  </div>
+  <script>
+    // Replace these two values with the project's URL and publishable/anon key.
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_ANON_KEY.includes('YOUR_');
+    const client = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const examples = [
+      {pet_name:'Milo',species:'Gato',birth_date:'2012-05-14',passing_date:'2024-08-02',story:'Se dormía al sol en la ventana y siempre encontraba la forma de hacerme reír.'},
+      {pet_name:'Nube',species:'Perro',birth_date:'2015-03-21',passing_date:'2025-01-09',story:'Mi compañera de caminatas. Cada paseo era una pequeña aventura a su lado.'},
+      {pet_name:'Pipo',species:'Ave',birth_date:'2018-11-02',passing_date:'2023-06-18',story:'Llenaba la casa de música y mañanas luminosas.'}
+    ];
+    const icons = {Perro:'🐕',Gato:'🐈',Ave:'🐦',Conejo:'🐇',Otro:'🐾'};
+    let memorials = [...examples], activeFilter = 'Todos';
+    const grid = document.getElementById('memorialGrid'), count = document.getElementById('count'), statusBox = document.getElementById('status');
+    function dateYear(value){return value ? new Date(value+'T00:00:00').getFullYear() : '';}
+    function render(){
+      const shown = memorials.filter(m => activeFilter === 'Todos' || (activeFilter === 'Otro' ? !['Perro','Gato'].includes(m.species) : m.species === activeFilter));
+      count.textContent = String(memorials.length);
+      grid.innerHTML = shown.map(m => {
+        const years = [dateYear(m.birth_date),dateYear(m.passing_date)].filter(Boolean).join(' — ');
+        const story = String(m.story || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const name = String(m.pet_name || 'Huellita').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        return `<article class="memorial"><div class="stone"><span class="animal">${icons[m.species] || '🐾'}</span><span class="engrave">SIEMPRE</span></div><div class="memorial-info"><div class="meta">${m.species || 'Compañero/a'}</div><h3>${name}</h3>${years ? `<div class="dates">${years}</div>` : ''}<p class="story">${story}</p></div></article>`;
+      }).join('');
+      if(!shown.length) grid.innerHTML = '<p class="garden-note">Todavía no hay recuerdos de esta categoría.</p>';
+    }
+    function showStatus(message, error=false){statusBox.textContent=message;statusBox.className='status show'+(error?' error':'');}
+    async function loadMemorials(){
+      if(!client){showStatus('La conexión con Supabase se activa al configurar el proyecto. Estos recuerdos son ejemplos de vista previa.');render();return;}
+      const {data,error}=await client.from('memorials').select('id,pet_name,species,birth_date,passing_date,story,created_at').order('created_at',{ascending:false}).limit(100);
+      if(error){showStatus('No pudimos cargar el jardín. Revisa la configuración de Supabase y vuelve a intentarlo.',true);return;}
+      memorials=data || []; statusBox.className='status'; render();
+      client.channel('memorials-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'memorials'},payload=>{if(!memorials.some(m=>m.id===payload.new.id)){memorials.unshift(payload.new);render();}}).subscribe();
+    }
+    const backdrop=document.getElementById('backdrop'), form=document.getElementById('memorialForm');
+    function openForm(){backdrop.classList.add('open');document.getElementById('petName').focus();}
+    function closeForm(){backdrop.classList.remove('open');form.reset();}
+    document.getElementById('openForm').addEventListener('click',openForm);document.getElementById('heroCreate').addEventListener('click',openForm);document.getElementById('closeForm').addEventListener('click',closeForm);
+    backdrop.addEventListener('click',e=>{if(e.target===backdrop)closeForm();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm();});
+    document.querySelectorAll('.filter').forEach(button=>button.addEventListener('click',()=>{document.querySelector('.filter.active')?.classList.remove('active');button.classList.add('active');activeFilter=button.dataset.filter;render();}));
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();if(!client){showStatus('Falta conectar Supabase. Abre README.md para ver los dos pasos de configuración.',true);return;}
+      const save=document.getElementById('saveMemorial');save.disabled=true;save.textContent='Guardando con cariño…';
+      const fd=new FormData(form);const row={pet_name:fd.get('petName').trim(),species:fd.get('species'),birth_date:fd.get('birthDate')||null,passing_date:fd.get('passingDate')||null,story:fd.get('story').trim()};
+      const {data,error}=await client.from('memorials').insert(row).select().single();
+      save.disabled=false;save.textContent='Plantar este recuerdo 🌱';
+      if(error){showStatus('No se pudo guardar el recuerdo. Inténtalo otra vez.',true);return;}
+      if(!memorials.some(m=>m.id===data.id)){memorials.unshift(data);render();}statusBox.className='status';closeForm();document.getElementById('jardin').scrollIntoView({behavior:'smooth'});
+    });
+    loadMemorials();
+  </script>
+</body>
+</html>
