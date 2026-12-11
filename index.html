@@ -63,8 +63,8 @@
   </div>
   <script>
     // Replace these two values with the project's URL and publishable/anon key.
-    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = 'https://xvvbowfekxjluqmiyfof.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_XXSwAUYJVnjhB1t2Jan4PQ_T4cZrytv';
     const isConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_ANON_KEY.includes('YOUR_');
     const client = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
     const examples = [
